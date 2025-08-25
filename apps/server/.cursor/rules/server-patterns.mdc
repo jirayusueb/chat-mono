@@ -1,0 +1,192 @@
+# Server Application Cursor Rules
+
+## Project Context
+
+Elysia backend server for chat-mono with oRPC, Drizzle ORM, and Better-Auth.
+
+## Technology Stack
+
+- **Framework**: Elysia 1.2.25
+- **API**: oRPC 1.5.0
+- **Database**: SQLite with Drizzle ORM
+- **Authentication**: Better-Auth 1.3.4
+- **Validation**: Zod 4.0.2
+
+## Elysia Server Patterns
+
+### Main Server Setup
+
+```typescript
+// src/index.ts
+import { Elysia } from "elysia";
+import { cors } from "@elysiajs/cors";
+import { apiRouter } from "./routers";
+
+const app = new Elysia()
+  .use(cors())
+  .group("/api", (app) => app.use(apiRouter))
+  .listen(3000);
+```
+
+### Route Handlers
+
+```typescript
+// src/routers/users.ts
+import { Elysia } from "elysia";
+import { z } from "zod";
+
+const userSchema = z.object({
+  email: z.string().email(),
+  name: z.string().min(2),
+});
+
+export const userRoutes = new Elysia().post("/users", async ({ body, set }) => {
+  const validated = userSchema.parse(body);
+  const user = await createUser(validated);
+  set.status = 201;
+  return user;
+});
+```
+
+## oRPC API Patterns
+
+### Router Setup
+
+```typescript
+// src/routers/index.ts
+import { router } from "@orpc/server";
+
+export const apiRouter = router({
+  auth: authRouter,
+  users: userRouter,
+  messages: messageRouter,
+});
+```
+
+### Procedure Definitions
+
+```typescript
+// src/routers/users.ts
+import { router, procedure } from "@orpc/server";
+import { z } from "zod";
+
+export const userRouter = router({
+  getProfile: procedure
+    .input(z.object({ userId: z.string() }))
+    .query(async ({ input }) => {
+      const user = await db.query.users.findFirst({
+        where: eq(users.id, input.userId),
+      });
+
+      if (!user) {
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "User not found",
+        });
+      }
+
+      return user;
+    }),
+});
+```
+
+## Drizzle ORM Patterns
+
+### Schema Definition
+
+```typescript
+// src/db/schema/auth.ts
+import { sqliteTable, text, integer } from "drizzle-orm/sqlite-core";
+
+export const users = sqliteTable("users", {
+  id: text("id").primaryKey(),
+  email: text("email").notNull().unique(),
+  name: text("name").notNull(),
+  createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
+});
+
+export const messages = sqliteTable("messages", {
+  id: text("id").primaryKey(),
+  content: text("content").notNull(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id),
+  roomId: text("room_id").notNull(),
+  createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
+});
+```
+
+### Repository Pattern
+
+```typescript
+// src/lib/repositories/user-repository.ts
+export class UserRepository {
+  async findById(id: string) {
+    return await db.query.users.findFirst({
+      where: eq(users.id, id),
+    });
+  }
+
+  async create(data: NewUser) {
+    const [user] = await db.insert(users).values(data).returning();
+    return user;
+  }
+}
+```
+
+## Error Handling
+
+### Custom Error Classes
+
+```typescript
+// src/lib/errors.ts
+export class AppError extends Error {
+  constructor(message: string, public statusCode: number = 500) {
+    super(message);
+    this.name = "AppError";
+  }
+}
+```
+
+### Validation with Zod
+
+```typescript
+// src/lib/schemas.ts
+import { z } from "zod";
+
+export const userSchema = z.object({
+  email: z.string().email("Invalid email"),
+  name: z.string().min(2, "Name too short"),
+  password: z.string().min(8, "Password too short"),
+});
+```
+
+## File Organization
+
+```
+src/
+├── db/                   # Database layer
+│   ├── index.ts          # Database connection
+│   └── schema/           # Drizzle schemas
+├── lib/                  # Core libraries
+│   ├── auth.ts           # Auth configuration
+│   ├── repositories/     # Repository pattern
+│   └── errors.ts         # Error classes
+├── routers/              # API routers
+│   ├── index.ts          # Main router
+│   ├── auth.ts           # Auth routes
+│   └── users.ts          # User routes
+└── index.ts              # Server entry point
+```
+
+## Development Commands
+
+```bash
+# Start development server
+bun run dev:server
+
+# Database operations
+bun run db:push          # Push schema changes
+bun run db:studio        # Open database studio
+bun run db:generate      # Generate migrations
+```

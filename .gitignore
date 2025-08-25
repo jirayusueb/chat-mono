@@ -3,6 +3,17 @@ node_modules
 .alchemy
 .env
 
+# System files
+.DS_Store
+Thumbs.db
+*.log
+
+# Build outputs
+dist/
+build/
+.next/
+out/
+
 # START Ruler Generated Files
 *.bak
 .cursor/rules/ruler_cursor_instructions.mdc

@@ -1,0 +1,814 @@
+# Web Application Cursor Rules
+
+## Project Context
+
+This is the Next.js 15 frontend application for chat-mono, using App Router, shadcn/ui components, TanStack Query, and oRPC for type-safe API communication.
+
+## Technology Stack
+
+- **Framework**: Next.js 15.3.0 with App Router
+- **React**: 19.0.0 with React DOM 19.0.0
+- **Styling**: Tailwind CSS v4.1.10
+- **UI Components**: shadcn/ui with Radix UI primitives
+- **State Management**: TanStack Query 5.80.5
+- **Forms**: TanStack React Form 1.12.3
+- **Validation**: Zod 4.0.2
+- **Theming**: next-themes 0.4.6
+- **Icons**: Lucide React 0.487.0
+- **Notifications**: Sonner 2.0.5
+
+## Next.js 15 + App Router Patterns
+
+### Server Components (Default)
+
+```typescript
+// Server Component - default for data fetching
+export default async function DashboardPage() {
+  const data = await api.dashboard.getData();
+  return <Dashboard data={data} />;
+}
+
+// Server Component with error handling
+export default async function UserProfilePage({
+  params,
+}: {
+  params: { userId: string };
+}) {
+  try {
+    const user = await api.users.getProfile({ userId: params.userId });
+    return <UserProfile user={user} />;
+  } catch (error) {
+    return <ErrorComponent error={error} />;
+  }
+}
+```
+
+### Client Components (Only When Needed)
+
+```typescript
+"use client";
+import { useState, useEffect } from "react";
+
+// Client Component for interactivity
+export function InteractiveComponent() {
+  const [state, setState] = useState();
+
+  useEffect(() => {
+    // Client-side effects
+  }, []);
+
+  return <div>Interactive content</div>;
+}
+
+// Client Component with form handling
+("use client");
+export function ChatInput({ roomId }: { roomId: string }) {
+  const [message, setMessage] = useState("");
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await api.messages.send({ roomId, content: message });
+    setMessage("");
+  };
+
+  return (
+    <form onSubmit={handleSubmit}>
+      <input
+        value={message}
+        onChange={(e) => setMessage(e.target.value)}
+        placeholder="Type a message..."
+      />
+    </form>
+  );
+}
+```
+
+### Route Groups Organization
+
+```
+app/
+├── (auth)/              # Auth route group
+│   ├── login/
+│   │   └── page.tsx
+│   └── register/
+│       └── page.tsx
+├── (dashboard)/         # Dashboard route group
+│   ├── dashboard/
+│   │   └── page.tsx
+│   ├── chat/
+│   │   ├── page.tsx
+│   │   └── [roomId]/
+│   │       └── page.tsx
+│   └── settings/
+│       └── page.tsx
+├── layout.tsx           # Root layout
+└── page.tsx             # Home page
+```
+
+### Layout Patterns
+
+```typescript
+// Root layout with providers
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <html lang="en" suppressHydrationWarning>
+      <body>
+        <Providers>
+          <ThemeProvider>
+            <QueryProvider>{children}</QueryProvider>
+          </ThemeProvider>
+        </Providers>
+      </body>
+    </html>
+  );
+}
+
+// Dashboard layout with navigation
+export default function DashboardLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex h-screen">
+      <Sidebar />
+      <main className="flex-1 overflow-auto">{children}</main>
+    </div>
+  );
+}
+```
+
+## shadcn/ui Component Patterns
+
+### Component Composition with Variants
+
+```typescript
+import { cn } from "@/lib/utils";
+import { cva, type VariantProps } from "class-variance-authority";
+
+const buttonVariants = cva(
+  "inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none ring-offset-background",
+  {
+    variants: {
+      variant: {
+        default: "bg-primary text-primary-foreground hover:bg-primary/90",
+        destructive:
+          "bg-destructive text-destructive-foreground hover:bg-destructive/90",
+        outline:
+          "border border-input bg-background hover:bg-accent hover:text-accent-foreground",
+        secondary:
+          "bg-secondary text-secondary-foreground hover:bg-secondary/80",
+        ghost: "hover:bg-accent hover:text-accent-foreground",
+        link: "text-primary underline-offset-4 hover:underline",
+      },
+      size: {
+        default: "h-10 px-4 py-2",
+        sm: "h-9 rounded-md px-3",
+        lg: "h-11 rounded-md px-8",
+        icon: "h-10 w-10",
+      },
+    },
+    defaultVariants: {
+      variant: "default",
+      size: "default",
+    },
+  }
+);
+
+interface ButtonProps
+  extends React.ButtonHTMLAttributes<HTMLButtonElement>,
+    VariantProps<typeof buttonVariants> {}
+
+const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
+  ({ className, variant, size, ...props }, ref) => {
+    return (
+      <button
+        className={cn(buttonVariants({ variant, size, className }))}
+        ref={ref}
+        {...props}
+      />
+    );
+  }
+);
+Button.displayName = "Button";
+
+export { Button, buttonVariants };
+```
+
+### Compound Components
+
+```typescript
+// Card component with compound pattern
+const Card = {
+  Root: ({ children, className, ...props }: CardProps) => (
+    <div
+      className={cn(
+        "rounded-lg border bg-card text-card-foreground shadow-sm",
+        className
+      )}
+      {...props}
+    >
+      {children}
+    </div>
+  ),
+  Header: ({ children, className, ...props }: CardHeaderProps) => (
+    <div className={cn("flex flex-col space-y-1.5 p-6", className)} {...props}>
+      {children}
+    </div>
+  ),
+  Title: ({ children, className, ...props }: CardTitleProps) => (
+    <h3
+      className={cn(
+        "text-2xl font-semibold leading-none tracking-tight",
+        className
+      )}
+      {...props}
+    >
+      {children}
+    </h3>
+  ),
+  Description: ({ children, className, ...props }: CardDescriptionProps) => (
+    <p className={cn("text-sm text-muted-foreground", className)} {...props}>
+      {children}
+    </p>
+  ),
+  Content: ({ children, className, ...props }: CardContentProps) => (
+    <div className={cn("p-6 pt-0", className)} {...props}>
+      {children}
+    </div>
+  ),
+  Footer: ({ children, className, ...props }: CardFooterProps) => (
+    <div className={cn("flex items-center p-6 pt-0", className)} {...props}>
+      {children}
+    </div>
+  ),
+};
+```
+
+### Form Components
+
+```typescript
+// Form field with label and error handling
+interface FormFieldProps {
+  label: string;
+  name: string;
+  error?: string;
+  children: React.ReactNode;
+}
+
+export function FormField({ label, name, error, children }: FormFieldProps) {
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={name}>{label}</Label>
+      {children}
+      {error && <p className="text-sm text-destructive">{error}</p>}
+    </div>
+  );
+}
+
+// Usage with TanStack React Form
+export function UserForm() {
+  const form = useForm({
+    defaultValues: { email: "", name: "" },
+    onSubmit: async ({ value }) => {
+      await api.users.create(value);
+    },
+  });
+
+  return (
+    <form onSubmit={form.handleSubmit}>
+      <FormField label="Email" name="email" error={form.getFieldError("email")}>
+        <Input id="email" type="email" {...form.register("email")} />
+      </FormField>
+
+      <FormField label="Name" name="name" error={form.getFieldError("name")}>
+        <Input id="name" {...form.register("name")} />
+      </FormField>
+
+      <Button type="submit">Submit</Button>
+    </form>
+  );
+}
+```
+
+## TanStack Query Patterns
+
+### Query Definitions
+
+```typescript
+// Custom hooks for data fetching
+export function useUser(userId: string) {
+  return useQuery({
+    queryKey: ["user", userId],
+    queryFn: () => api.users.getProfile({ userId }),
+    enabled: !!userId,
+    staleTime: 5 * 60 * 1000, // 5 minutes
+  });
+}
+
+export function useMessages(roomId: string) {
+  return useQuery({
+    queryKey: ["messages", roomId],
+    queryFn: () => api.messages.getByRoom({ roomId }),
+    enabled: !!roomId,
+    refetchInterval: 30000, // Refetch every 30 seconds
+  });
+}
+
+export function useRooms() {
+  return useQuery({
+    queryKey: ["rooms"],
+    queryFn: () => api.rooms.getAll(),
+    staleTime: 2 * 60 * 1000, // 2 minutes
+  });
+}
+```
+
+### Mutations
+
+```typescript
+// Mutation with optimistic updates
+export function useSendMessage() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (data: SendMessageData) => api.messages.send(data),
+    onMutate: async (newMessage) => {
+      // Cancel outgoing refetches
+      await queryClient.cancelQueries({
+        queryKey: ["messages", newMessage.roomId],
+      });
+
+      // Snapshot previous value
+      const previousMessages = queryClient.getQueryData([
+        "messages",
+        newMessage.roomId,
+      ]);
+
+      // Optimistically update
+      queryClient.setQueryData(
+        ["messages", newMessage.roomId],
+        (old: Message[] = []) => [
+          ...old,
+          { ...newMessage, id: "temp-" + Date.now(), createdAt: new Date() },
+        ]
+      );
+
+      return { previousMessages };
+    },
+    onError: (err, newMessage, context) => {
+      // Rollback on error
+      queryClient.setQueryData(
+        ["messages", newMessage.roomId],
+        context?.previousMessages
+      );
+    },
+    onSettled: (data, error, variables) => {
+      // Always refetch after error or success
+      queryClient.invalidateQueries({
+        queryKey: ["messages", variables.roomId],
+      });
+    },
+  });
+}
+```
+
+### Real-time Updates
+
+```typescript
+// WebSocket integration for real-time updates
+export function useRealtimeMessages(roomId: string) {
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    const ws = new WebSocket(`ws://localhost:3000/chat/${roomId}`);
+
+    ws.onmessage = (event) => {
+      const message = JSON.parse(event.data);
+      queryClient.setQueryData(["messages", roomId], (old: Message[] = []) => [
+        ...old,
+        message,
+      ]);
+    };
+
+    ws.onerror = (error) => {
+      console.error("WebSocket error:", error);
+    };
+
+    return () => ws.close();
+  }, [roomId, queryClient]);
+}
+```
+
+## TanStack React Form Patterns
+
+### Form with Zod Validation
+
+```typescript
+import { useForm } from "@tanstack/react-form";
+import { zodValidator } from "@tanstack/zod-form-adapter";
+import { z } from "zod";
+
+const userSchema = z.object({
+  email: z.string().email("Invalid email address"),
+  name: z.string().min(2, "Name must be at least 2 characters"),
+  password: z.string().min(8, "Password must be at least 8 characters"),
+});
+
+type UserFormData = z.infer<typeof userSchema>;
+
+export function UserForm() {
+  const form = useForm({
+    defaultValues: { email: "", name: "", password: "" },
+    validatorAdapter: zodValidator,
+    validators: {
+      email: z.string().email("Invalid email"),
+      name: z.string().min(2, "Name too short"),
+      password: z.string().min(8, "Password too short"),
+    },
+    onSubmit: async ({ value }) => {
+      try {
+        await api.users.create(value);
+        toast.success("User created successfully");
+      } catch (error) {
+        toast.error("Failed to create user");
+      }
+    },
+  });
+
+  return (
+    <form onSubmit={form.handleSubmit}>
+      <div className="space-y-4">
+        <FormField
+          label="Email"
+          name="email"
+          error={form.getFieldError("email")}
+        >
+          <Input
+            {...form.register("email")}
+            type="email"
+            placeholder="Enter your email"
+          />
+        </FormField>
+
+        <FormField label="Name" name="name" error={form.getFieldError("name")}>
+          <Input {...form.register("name")} placeholder="Enter your name" />
+        </FormField>
+
+        <FormField
+          label="Password"
+          name="password"
+          error={form.getFieldError("password")}
+        >
+          <Input
+            {...form.register("password")}
+            type="password"
+            placeholder="Enter your password"
+          />
+        </FormField>
+
+        <Button type="submit" disabled={form.state.isSubmitting}>
+          {form.state.isSubmitting ? "Creating..." : "Create User"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+```
+
+## oRPC Client Patterns
+
+### API Client Setup
+
+```typescript
+// utils/orpc.ts
+import { createClient } from "@orpc/client";
+import { createTanStackQueryAdapter } from "@orpc/tanstack-query";
+
+export const api = createClient({
+  url: "http://localhost:3000/api",
+  adapter: createTanStackQueryAdapter({
+    queryClient: queryClient,
+  }),
+});
+
+// Type-safe API calls
+export type Api = typeof api;
+```
+
+### API Usage Patterns
+
+```typescript
+// Direct API calls
+const user = await api.users.getProfile({ userId: "123" });
+
+// With error handling
+try {
+  const user = await api.users.getProfile({ userId: "123" });
+  return user;
+} catch (error) {
+  if (error.code === "NOT_FOUND") {
+    throw new Error("User not found");
+  }
+  throw error;
+}
+
+// With React Query
+const {
+  data: user,
+  isLoading,
+  error,
+} = useQuery({
+  queryKey: ["user", userId],
+  queryFn: () => api.users.getProfile({ userId }),
+});
+```
+
+## Error Handling Patterns
+
+### Error Boundaries
+
+```typescript
+"use client";
+import { Component, ReactNode } from "react";
+
+interface Props {
+  children: ReactNode;
+  fallback?: ReactNode;
+}
+
+interface State {
+  hasError: boolean;
+  error?: Error;
+}
+
+export class ErrorBoundary extends Component<Props, State> {
+  constructor(props: Props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError(error: Error): State {
+    return { hasError: true, error };
+  }
+
+  componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
+    console.error("Error caught by boundary:", error, errorInfo);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        this.props.fallback || (
+          <div className="flex items-center justify-center min-h-[400px]">
+            <div className="text-center">
+              <h2 className="text-lg font-semibold">Something went wrong</h2>
+              <p className="text-muted-foreground">
+                Please try refreshing the page
+              </p>
+            </div>
+          </div>
+        )
+      );
+    }
+
+    return this.props.children;
+  }
+}
+```
+
+### API Error Handling
+
+```typescript
+// Safe API call utility
+export const safeApiCall = async <T>(
+  fn: () => Promise<T>
+): Promise<{ data: T | null; error: string | null }> => {
+  try {
+    const data = await fn();
+    return { data, error: null };
+  } catch (error) {
+    console.error("API call failed:", error);
+    return {
+      data: null,
+      error: error instanceof Error ? error.message : "Unknown error",
+    };
+  }
+};
+
+// Usage
+const { data: user, error } = await safeApiCall(() =>
+  api.users.getProfile({ userId: "123" })
+);
+
+if (error) {
+  toast.error(error);
+  return;
+}
+```
+
+## Performance Patterns
+
+### Loading States
+
+```typescript
+// Skeleton loading component
+export function MessageListSkeleton() {
+  return (
+    <div className="space-y-4">
+      {Array.from({ length: 5 }).map((_, i) => (
+        <div key={i} className="flex space-x-3">
+          <Skeleton className="h-10 w-10 rounded-full" />
+          <div className="space-y-2 flex-1">
+            <Skeleton className="h-4 w-[200px]" />
+            <Skeleton className="h-4 w-[300px]" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// Usage with loading state
+export function MessageList({ roomId }: { roomId: string }) {
+  const { data: messages, isLoading, error } = useMessages(roomId);
+
+  if (isLoading) return <MessageListSkeleton />;
+  if (error) return <ErrorMessage error={error} />;
+
+  return (
+    <div className="space-y-4">
+      {messages?.map((message) => (
+        <MessageItem key={message.id} message={message} />
+      ))}
+    </div>
+  );
+}
+```
+
+### Optimistic Updates
+
+```typescript
+// Optimistic message sending
+export function ChatInput({ roomId }: { roomId: string }) {
+  const [message, setMessage] = useState("");
+  const sendMessage = useSendMessage();
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!message.trim()) return;
+
+    const tempMessage = {
+      id: `temp-${Date.now()}`,
+      content: message,
+      roomId,
+      createdAt: new Date(),
+      userId: "current-user",
+    };
+
+    setMessage("");
+    sendMessage.mutate(tempMessage);
+  };
+
+  return (
+    <form onSubmit={handleSubmit}>
+      <Input
+        value={message}
+        onChange={(e) => setMessage(e.target.value)}
+        placeholder="Type a message..."
+        disabled={sendMessage.isPending}
+      />
+    </form>
+  );
+}
+```
+
+## Accessibility Patterns
+
+### Semantic HTML
+
+```typescript
+// Accessible form
+export function AccessibleForm() {
+  return (
+    <form role="form" aria-label="User registration">
+      <fieldset>
+        <legend>Personal Information</legend>
+
+        <FormField
+          label="Email Address"
+          name="email"
+          error={form.getFieldError("email")}
+        >
+          <Input
+            id="email"
+            type="email"
+            aria-describedby="email-error"
+            aria-required="true"
+            {...form.register("email")}
+          />
+        </FormField>
+
+        <div id="email-error" className="sr-only" aria-live="polite">
+          {form.getFieldError("email")}
+        </div>
+      </fieldset>
+    </form>
+  );
+}
+```
+
+### Keyboard Navigation
+
+```typescript
+// Keyboard accessible component
+export function KeyboardAccessibleButton({ onClick, children }: ButtonProps) {
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      onClick();
+    }
+  };
+
+  return (
+    <button
+      onClick={onClick}
+      onKeyDown={handleKeyDown}
+      tabIndex={0}
+      role="button"
+      aria-pressed="false"
+    >
+      {children}
+    </button>
+  );
+}
+```
+
+## File Organization
+
+### Component Structure
+
+```
+src/
+├── app/                    # Next.js App Router
+│   ├── (auth)/            # Route groups
+│   ├── (dashboard)/
+│   ├── layout.tsx         # Root layout
+│   └── page.tsx           # Home page
+├── components/            # Reusable components
+│   ├── ui/               # shadcn/ui components
+│   ├── forms/            # Form components
+│   ├── layout/           # Layout components
+│   └── chat/             # Chat-specific components
+├── lib/                  # Utility libraries
+│   ├── auth-client.ts    # Auth client
+│   └── utils.ts          # Utility functions
+└── utils/                # API utilities
+    └── orpc.ts           # oRPC client setup
+```
+
+### Import Organization
+
+```typescript
+// 1. React and Next.js imports
+import React from "react";
+import { useRouter } from "next/navigation";
+
+// 2. Third-party libraries
+import { useQuery } from "@tanstack/react-query";
+import { z } from "zod";
+
+// 3. Internal utilities and types
+import { api } from "@/utils/orpc";
+import { cn } from "@/lib/utils";
+
+// 4. Components
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+```
+
+## Development Commands
+
+```bash
+# Start development server
+bun run dev:web
+
+# Build for production
+bun run build
+
+# Type checking
+bun run check-types
+
+# Linting and formatting
+bun run check
+```
+
+description:
+globs:
+alwaysApply: false
+
+---

@@ -1,0 +1,411 @@
+# Shared Patterns
+
+## Project Context
+
+Common patterns and conventions used across the chat-mono project for both web and server applications.
+
+## TypeScript Patterns
+
+### Interface vs Type Usage
+
+```typescript
+// Use interfaces for objects
+interface User {
+  id: string;
+  email: string;
+  name: string;
+  createdAt: Date;
+}
+
+// Use types for unions, intersections, and utility types
+type UserStatus = "active" | "inactive" | "pending";
+type UserWithProfile = User & { profile: UserProfile };
+
+// Avoid enums, use const assertions
+const USER_ROLES = {
+  ADMIN: "admin",
+  USER: "user",
+  MODERATOR: "moderator",
+} as const;
+
+type UserRole = (typeof USER_ROLES)[keyof typeof USER_ROLES];
+```
+
+### Error Handling
+
+```typescript
+// Consistent error structure
+interface ApiError {
+  code: string;
+  message: string;
+  details?: Record<string, any>;
+}
+
+// Error utility functions
+export const createError = (
+  code: string,
+  message: string,
+  details?: Record<string, any>
+): ApiError => ({
+  code,
+  message,
+  details,
+});
+
+// Safe async operations
+export const safeAsync = async <T>(
+  fn: () => Promise<T>
+): Promise<{ data: T | null; error: string | null }> => {
+  try {
+    const data = await fn();
+    return { data, error: null };
+  } catch (error) {
+    console.error("Operation failed:", error);
+    return {
+      data: null,
+      error: error instanceof Error ? error.message : "Unknown error",
+    };
+  }
+};
+```
+
+## Validation Patterns
+
+### Zod Schemas
+
+```typescript
+import { z } from "zod";
+
+// Base schemas
+export const emailSchema = z.string().email("Invalid email address");
+export const passwordSchema = z
+  .string()
+  .min(8, "Password must be at least 8 characters");
+export const nameSchema = z
+  .string()
+  .min(2, "Name must be at least 2 characters");
+
+// User schemas
+export const userCreateSchema = z.object({
+  email: emailSchema,
+  name: nameSchema,
+  password: passwordSchema,
+});
+
+export const userUpdateSchema = z.object({
+  email: emailSchema.optional(),
+  name: nameSchema.optional(),
+});
+
+// Message schemas
+export const messageSchema = z.object({
+  content: z
+    .string()
+    .min(1, "Message cannot be empty")
+    .max(1000, "Message too long"),
+  roomId: z.string().min(1, "Room ID is required"),
+});
+
+// Pagination schema
+export const paginationSchema = z.object({
+  limit: z.number().min(1).max(100).default(20),
+  offset: z.number().min(0).default(0),
+});
+```
+
+## API Response Patterns
+
+### Standard Response Format
+
+```typescript
+// Success response
+interface ApiSuccessResponse<T> {
+  success: true;
+  data: T;
+  message?: string;
+}
+
+// Error response
+interface ApiErrorResponse {
+  success: false;
+  error: string;
+  code?: string;
+  details?: Record<string, any>;
+}
+
+type ApiResponse<T> = ApiSuccessResponse<T> | ApiErrorResponse;
+
+// Response utilities
+export const createSuccessResponse = <T>(
+  data: T,
+  message?: string
+): ApiSuccessResponse<T> => ({
+  success: true,
+  data,
+  message,
+});
+
+export const createErrorResponse = (
+  error: string,
+  code?: string,
+  details?: Record<string, any>
+): ApiErrorResponse => ({
+  success: false,
+  error,
+  code,
+  details,
+});
+```
+
+## Database Patterns
+
+### Common Types
+
+```typescript
+// Base entity interface
+interface BaseEntity {
+  id: string;
+  createdAt: Date;
+  updatedAt?: Date;
+}
+
+// User entity
+interface User extends BaseEntity {
+  email: string;
+  name: string;
+  password: string;
+}
+
+// Message entity
+interface Message extends BaseEntity {
+  content: string;
+  userId: string;
+  roomId: string;
+}
+
+// Room entity
+interface Room extends BaseEntity {
+  name: string;
+  description?: string;
+  isPrivate: boolean;
+  createdBy: string;
+}
+```
+
+### Repository Interface
+
+```typescript
+// Generic repository interface
+interface Repository<T, CreateInput, UpdateInput> {
+  findById(id: string): Promise<T | null>;
+  findMany(filters?: Record<string, any>): Promise<T[]>;
+  create(data: CreateInput): Promise<T>;
+  update(id: string, data: UpdateInput): Promise<T>;
+  delete(id: string): Promise<void>;
+}
+
+// User repository interface
+interface UserRepository
+  extends Repository<User, CreateUserInput, UpdateUserInput> {
+  findByEmail(email: string): Promise<User | null>;
+  search(query: string, limit?: number, offset?: number): Promise<User[]>;
+}
+```
+
+## Authentication Patterns
+
+### Session Management
+
+```typescript
+// Session interface
+interface Session {
+  id: string;
+  userId: string;
+  expiresAt: Date;
+  user: User;
+}
+
+// Auth context
+interface AuthContext {
+  user: User | null;
+  session: Session | null;
+  isAuthenticated: boolean;
+}
+
+// Auth utilities
+export const isAuthenticated = (context: AuthContext): boolean => {
+  return context.isAuthenticated && !!context.user;
+};
+
+export const requireAuth = (context: AuthContext): User => {
+  if (!isAuthenticated(context)) {
+    throw new Error("Authentication required");
+  }
+  return context.user!;
+};
+```
+
+## File Organization
+
+### Naming Conventions
+
+- **Components**: PascalCase (e.g., `UserProfile.tsx`)
+- **Pages**: kebab-case (e.g., `user-profile/page.tsx`)
+- **Utilities**: camelCase (e.g., `formatDate.ts`)
+- **Constants**: UPPER_SNAKE_CASE (e.g., `API_ENDPOINTS.ts`)
+- **Types**: PascalCase (e.g., `UserTypes.ts`)
+
+### Import Organization
+
+```typescript
+// 1. React and framework imports
+import React from "react";
+import { useRouter } from "next/navigation";
+
+// 2. Third-party libraries
+import { useQuery } from "@tanstack/react-query";
+import { z } from "zod";
+
+// 3. Internal utilities and types
+import { api } from "@/utils/orpc";
+import { cn } from "@/lib/utils";
+
+// 4. Components
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+```
+
+### Component Structure
+
+```typescript
+// 1. Imports
+// 2. Types and interfaces
+// 3. Constants and utilities
+// 4. Component definition
+// 5. Sub-components
+// 6. Export
+```
+
+## Development Workflow
+
+### Git Commit Messages
+
+```bash
+# Format: <type>(<scope>): <subject>
+feat(auth): add user registration endpoint
+fix(ui): resolve button alignment issue
+docs(api): update authentication documentation
+refactor(db): simplify user repository pattern
+test(chat): add message sending tests
+```
+
+### Code Quality
+
+```bash
+# Formatting and linting
+bun run check            # Biome check and format
+bun run check-types      # TypeScript type checking
+
+# Database operations
+bun run db:push          # Push schema changes
+bun run db:studio        # Open database studio
+bun run db:generate      # Generate migrations
+```
+
+## Best Practices
+
+### Performance
+
+- Use Server Components by default in Next.js
+- Implement proper loading states
+- Use React Query for caching and synchronization
+- Optimize database queries with indexes
+- Implement pagination for large datasets
+
+### Security
+
+- Validate all inputs with Zod
+- Use proper authentication middleware
+- Implement rate limiting
+- Sanitize user inputs
+- Use HTTPS in production
+
+### Accessibility
+
+- Use semantic HTML elements
+- Provide proper ARIA labels
+- Ensure keyboard navigation
+- Test with screen readers
+- Maintain color contrast ratios
+
+### Testing
+
+- Write unit tests for utilities
+- Test API endpoints
+- Use React Testing Library for components
+- Implement integration tests
+- Use Playwright for E2E tests
+
+## Common Utilities
+
+### Date Formatting
+
+```typescript
+export const formatDate = (date: Date): string => {
+  return new Intl.DateTimeFormat("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+};
+
+export const formatRelativeTime = (date: Date): string => {
+  const now = new Date();
+  const diff = now.getTime() - date.getTime();
+  const minutes = Math.floor(diff / 60000);
+  const hours = Math.floor(minutes / 60);
+  const days = Math.floor(hours / 24);
+
+  if (days > 0) return `${days}d ago`;
+  if (hours > 0) return `${hours}h ago`;
+  if (minutes > 0) return `${minutes}m ago`;
+  return "Just now";
+};
+```
+
+### String Utilities
+
+```typescript
+export const truncate = (str: string, length: number): string => {
+  if (str.length <= length) return str;
+  return str.slice(0, length) + "...";
+};
+
+export const slugify = (str: string): string => {
+  return str
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "");
+};
+```
+
+### Validation Utilities
+
+```typescript
+export const isValidEmail = (email: string): boolean => {
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  return emailRegex.test(email);
+};
+
+export const isValidPassword = (password: string): boolean => {
+  return password.length >= 8;
+};
+```
+
+description:
+globs:
+alwaysApply: false
+
+---

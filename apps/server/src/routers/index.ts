@@ -1,16 +1,10 @@
-import { protectedProcedure, publicProcedure } from "../lib/orpc";
-import type { RouterClient } from "@orpc/server";
+import { chatRouter } from '../infrastructure/routers/chat.router';
+import { healthRouter } from '../infrastructure/routers/health.router';
+import { o } from '../lib/orpc';
 
-export const appRouter = {
-	healthCheck: publicProcedure.handler(() => {
-		return "OK";
-	}),
-	privateData: protectedProcedure.handler(({ context }) => {
-		return {
-			message: "This is private",
-			user: context.session?.user,
-		};
-	}),
-};
+export const appRouter = o.router({
+  chat: chatRouter,
+  health: healthRouter,
+});
+
 export type AppRouter = typeof appRouter;
-export type AppRouterClient = RouterClient<typeof appRouter>;
