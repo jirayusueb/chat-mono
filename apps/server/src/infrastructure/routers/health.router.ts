@@ -6,23 +6,23 @@ const MILLISECONDS_PER_SECOND = 1000;
 const MILLISECONDS_PER_MINUTE = 60_000;
 const MILLISECONDS_PER_HOUR = 3_600_000;
 
+const HealthResponseSchema = z.object({
+  status: z.string(),
+  timestamp: z.string(),
+  uptime: z.object({
+    milliseconds: z.number(),
+    seconds: z.number(),
+    minutes: z.number(),
+    hours: z.number(),
+  }),
+  version: z.string(),
+  environment: z.string(),
+});
+
 export const healthRouter = {
   // Basic health check
   check: publicProcedure
-    .output(
-      z.object({
-        status: z.string(),
-        timestamp: z.string(),
-        uptime: z.object({
-          milliseconds: z.number(),
-          seconds: z.number(),
-          minutes: z.number(),
-          hours: z.number(),
-        }),
-        version: z.string(),
-        environment: z.string(),
-      })
-    )
+    .output(HealthResponseSchema)
     .handler(() => {
       const uptime = Date.now() - startTime;
       return {

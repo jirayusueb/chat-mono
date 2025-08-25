@@ -13,10 +13,7 @@ const chatModelAdapter: ChatModelAdapter = {
   async run({ messages, abortSignal }) {
     const result = await client.chat.completions(
       {
-        messages: messages.map((m) => ({
-          role: m.role,
-          parts: [],
-        })),
+        messages: [...messages],
       },
       {
         signal: abortSignal,

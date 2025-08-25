@@ -1,29 +1,42 @@
 {
   "name": "chat-mono",
+  "version": "0.0.0",
   "private": true,
-  "workspaces": [
-    "apps/*",
-    "packages/*"
-  ],
   "scripts": {
-    "check": "biome check --write .",
-    "ruler:apply": "bunx @intellectronica/ruler@latest apply --local-only",
-    "dev": "turbo dev",
     "build": "turbo build",
-    "check-types": "turbo check-types",
-    "dev:native": "turbo -F native dev",
-    "dev:web": "turbo -F web dev",
-    "dev:server": "turbo -F server dev",
-    "db:push": "turbo -F server db:push",
-    "db:studio": "turbo -F server db:studio",
-    "db:generate": "turbo -F server db:generate",
-    "db:migrate": "turbo -F server db:migrate"
+    "dev": "turbo dev",
+    "dev:server": "turbo dev --filter=server",
+    "dev:web": "turbo dev --filter=web",
+    "lint": "turbo lint",
+    "format": "turbo format",
+    "clean": "turbo clean",
+    "type-check": "turbo type-check",
+    "db:push": "turbo db:push --filter=server",
+    "db:studio": "turbo db:studio --filter=server",
+    "db:generate": "turbo db:generate --filter=server",
+    "db:migrate": "turbo db:migrate --filter=server",
+    "ollama:setup": "./setup-ollama.sh",
+    "ollama:start": "docker-compose up -d ollama",
+    "ollama:stop": "docker-compose stop ollama",
+    "ollama:logs": "docker-compose logs -f ollama",
+    "langgraph:start": "docker-compose up -d langgraph",
+    "langgraph:stop": "docker-compose stop langgraph",
+    "langgraph:logs": "docker-compose logs -f langgraph",
+    "ai:start": "docker-compose up -d",
+    "ai:stop": "docker-compose down",
+    "ai:restart": "docker-compose restart",
+    "ai:logs": "docker-compose logs -f"
   },
-  "dependencies": {},
   "devDependencies": {
-    "turbo": "^2.5.4",
-    "@biomejs/biome": "2.2.0",
-    "ultracite": "5.2.4"
+    "@better-ts/eslint-config": "workspace:*",
+    "@better-ts/prettier-config": "workspace:*",
+    "@better-ts/tsconfig": "workspace:*",
+    "turbo": "^1.12.4",
+    "typescript": "^5.3.3"
   },
-  "packageManager": "bun@1.2.12"
+  "packageManager": "bun@1.2.12",
+  "engines": {
+    "node": ">=18.0.0",
+    "bun": ">=1.0.0"
+  }
 }

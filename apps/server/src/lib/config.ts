@@ -1,6 +1,7 @@
 export const config = {
   // Server configuration
   server: {
+    url: process.env.SELF_URL || 'http://localhost:3000',
     port: Number.parseInt(process.env.PORT || '3000', 10),
     corsOrigin: process.env.CORS_ORIGIN || '',
   },
