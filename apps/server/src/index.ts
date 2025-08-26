@@ -3,18 +3,34 @@ import { OpenAPIHandler } from '@orpc/openapi/fetch';
 import { router } from '@/routers';
 import 'dotenv/config';
 import { Elysia } from 'elysia';
+import logixlysia from 'logixlysia';
 import { auth } from './lib/auth';
 import { config } from './lib/config';
 import { createContext } from './lib/context';
-import { elysiaLogger } from './lib/logger';
 import { generateOpenAPISpec } from './lib/openapi';
 
 const handler = new OpenAPIHandler(router);
 
 const METHOD_NOT_ALLOWED_STATUS = 405;
 
-export const app = new Elysia()
-  .use(elysiaLogger)
+export const app = new Elysia({
+  name: 'chat-mono-server',
+})
+  .use(
+    logixlysia({
+      config: {
+        showStartupMessage: true,
+        startupMessageFormat: 'simple',
+        timestamp: {
+          translateTime: 'yyyy-mm-dd HH:MM:ss',
+        },
+        ip: true,
+        logFilePath: './logs/example.log',
+        customLogFormat:
+          '🦊 {now} {level} {duration} {method} {pathname} {status} {message} {ip} {epoch}',
+      },
+    })
+  )
   .use(
     cors({
       origin: config.server.corsOrigin,
